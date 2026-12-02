@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import Image from 'next/image';
+import { imageRatio } from '@/lib/imageRatios';
+import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo, type Variants } from 'framer-motion';
 import { useLenis } from 'lenis/react';
 import type { InfoCardItem } from '@/lib/content';
 import { RevealContext } from './useReveal';
@@ -22,7 +24,9 @@ export function EditorialRevealProvider({ children }: Props) {
   const close = useCallback(() => {
     setCurrent(null);
     requestAnimationFrame(() => {
-      triggerRef.current?.focus?.();
+      // preventScroll: focusing a card inside the pinned track must not let
+      // the browser scroll the clipped track or page to it.
+      triggerRef.current?.focus?.({ preventScroll: true, focusVisible: false } as FocusOptions);
       triggerRef.current = null;
     });
   }, []);
@@ -50,6 +54,16 @@ function RevealPanel({
   const reduced = useReducedMotion();
   const lenis = useLenis();
   const panelRef = useRef<HTMLDivElement>(null);
+  const dragControls = useDragControls();
+  const isSheet = useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia('(max-width: 767px)');
+      mq.addEventListener('change', cb);
+      return () => mq.removeEventListener('change', cb);
+    },
+    () => window.matchMedia('(max-width: 767px)').matches,
+    () => false,
+  );
 
   // Esc-to-close + focus trap.
   useEffect(() => {
@@ -96,6 +110,8 @@ function RevealPanel({
 
     const prev = {
       htmlOverflow: html.style.overflow,
+      htmlBgImage: html.style.backgroundImage,
+      bodyHeight: body.style.height,
       bodyOverflow: body.style.overflow,
       bodyPosition: body.style.position,
       bodyTop: body.style.top,
@@ -110,6 +126,12 @@ function RevealPanel({
     }
 
     html.style.overflow = 'hidden';
+    // On phones <html> carries the hero portrait as an overscroll backdrop.
+    // With body pinned, that backdrop would show through behind the panel
+    // (the hero flashing up). Hide it, and let body keep its full height so
+    // its own background — and the page the visitor was on — stays behind.
+    html.style.backgroundImage = 'none';
+    body.style.height = 'auto';
     body.style.overflow = 'hidden';
     body.style.position = 'fixed';
     body.style.top = `-${scrollY}px`;
@@ -120,6 +142,8 @@ function RevealPanel({
 
     return () => {
       html.style.overflow = prev.htmlOverflow;
+      html.style.backgroundImage = prev.htmlBgImage;
+      body.style.height = prev.bodyHeight;
       body.style.overflow = prev.bodyOverflow;
       body.style.position = prev.bodyPosition;
       body.style.top = prev.bodyTop;
@@ -149,12 +173,29 @@ function RevealPanel({
 
   if (!mounted) return null;
 
-  const panelTransition = reduced
-    ? { duration: 0.12 }
-    : { duration: 0.48, ease: [0.16, 1, 0.3, 1] as const };
+  const ease = [0.16, 1, 0.3, 1] as const;
+  const panelTransition = reduced ? { duration: 0.12 } : { duration: 0.7, ease };
 
-  const enterX = reduced ? 0 : '-100%';
-  const enterY = reduced ? 0 : '100%';
+  // Desktop sweeps in from the left; mobile rises as a bottom sheet.
+  const enterX = reduced || isSheet ? 0 : '-100%';
+  const enterY = reduced || !isSheet ? 0 : '100%';
+
+  // Panel content arrives in reading order once the panel is mostly in.
+  const body: Variants = {
+    hidden: {},
+    show: { transition: { staggerChildren: reduced ? 0 : 0.06, delayChildren: reduced ? 0 : 0.22 } },
+  };
+  const item: Variants = reduced
+    ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.12 } } }
+    : {
+        hidden: { opacity: 0, y: 18, filter: 'blur(6px)' },
+        show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.8, ease } },
+      };
+
+  // Bottom sheet: drag down past a threshold (or flick) to dismiss.
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    if (info.offset.y > 120 || info.velocity.y > 600) onClose();
+  };
 
   return createPortal(
     <AnimatePresence>
@@ -165,7 +206,7 @@ function RevealPanel({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: reduced ? 0.12 : 0.3 }}
+          transition={{ duration: reduced ? 0.12 : 0.45 }}
         >
           <button
             type="button"
@@ -174,6 +215,32 @@ function RevealPanel({
             onClick={onClose}
             tabIndex={-1}
           />
+
+          {/* Desktop: the item's photo covers the whole area beside the panel,
+              wiping in behind the panel's sweep. pointer-events: none, so a
+              click there still closes.
+              Mobile shows it inside the sheet instead (below). */}
+          {current.image && !isSheet ? (
+            <motion.div
+              key={current.image}
+              className={styles.stage}
+              aria-hidden="true"
+              initial={reduced ? { opacity: 0 } : { clipPath: 'inset(0% 100% 0% 0%)' }}
+              animate={reduced ? { opacity: 1 } : { clipPath: 'inset(0% 0% 0% 0%)' }}
+              exit={{ opacity: 0 }}
+              transition={reduced ? { duration: 0.12 } : { duration: 1.05, ease, delay: 0.12 }}
+            >
+              <div className={styles.stageInner}>
+                <Image
+                  src={current.image}
+                  alt=""
+                  fill
+                  sizes="(min-width: 768px) calc(100vw - 540px), 100vw"
+                  className={styles.stageImg}
+                />
+              </div>
+            </motion.div>
+          ) : null}
 
           <motion.aside
             ref={panelRef}
@@ -185,8 +252,22 @@ function RevealPanel({
             animate={{ x: 0, y: 0 }}
             exit={{ x: enterX, y: enterY }}
             transition={panelTransition}
+            drag={isSheet && !reduced ? 'y' : false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.6 }}
+            dragSnapToOrigin
+            // Only the handle + header start a drag, so the sheet's own
+            // content keeps scrolling normally.
+            dragControls={dragControls}
+            dragListener={false}
+            onDragEnd={onDragEnd}
           >
-            <header className={styles.header}>
+            {isSheet ? <span className={styles.handle} aria-hidden="true" /> : null}
+            <header
+              className={styles.header}
+              onPointerDown={isSheet ? (e) => dragControls.start(e) : undefined}
+              style={isSheet ? { touchAction: 'none' } : undefined}
+            >
               {current.category ? (
                 <span className={styles.eyebrow}>{current.category}</span>
               ) : null}
@@ -201,12 +282,23 @@ function RevealPanel({
               </button>
             </header>
 
-            <div className={styles.body}>
-              <h2 className={styles.title}>{current.title}</h2>
-              <p className={styles.description}>{current.description}</p>
+            <motion.div className={styles.body} variants={body} initial="hidden" animate="show">
+              {/* Mobile: the whole image, in its own shape, at the top of the sheet. */}
+              {isSheet && current.image ? (
+                <motion.div
+                  className={styles.sheetImage}
+                  variants={item}
+                  style={{ aspectRatio: Math.min(Math.max(imageRatio(current.image), 0.8), 2.2) }}
+                  aria-hidden="true"
+                >
+                  <Image src={current.image} alt="" fill sizes="100vw" className={styles.stageImg} />
+                </motion.div>
+              ) : null}
+              <motion.h2 className={styles.title} variants={item}>{current.title}</motion.h2>
+              <motion.p className={styles.description} variants={item}>{current.description}</motion.p>
 
               {(current.role || current.theme || current.status || current.year) && (
-                <dl className={styles.meta}>
+                <motion.dl className={styles.meta} variants={item}>
                   {current.role && (
                     <div className={styles.metaRow}>
                       <dt>Role</dt><dd>{current.role}</dd>
@@ -227,11 +319,12 @@ function RevealPanel({
                       <dt>Year</dt><dd>{current.year}</dd>
                     </div>
                   )}
-                </dl>
+                </motion.dl>
               )}
 
               {current.href && current.href !== '#' && (
-                <a
+                <motion.a
+                  variants={item}
                   className={styles.link}
                   href={current.href}
                   target={/^https?:\/\//.test(current.href) ? '_blank' : undefined}
@@ -239,9 +332,9 @@ function RevealPanel({
                 >
                   <span>Visit</span>
                   <span aria-hidden="true">→</span>
-                </a>
+                </motion.a>
               )}
-            </div>
+            </motion.div>
           </motion.aside>
         </motion.div>
       ) : null}

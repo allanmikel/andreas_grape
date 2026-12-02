@@ -16,34 +16,52 @@
 }
 
 // --- Portrait curtain layer ---------------------------------------------- //
+// curtain (clip-path, scrubbed) > depth (parallax travel) > develop (load-in)
 .portrait {
   position: absolute;
   inset: 0;
   z-index: 0;
-  // Fallback solid color in case the image hasn't been dropped in yet.
-  background-color: $color-surface;
-  // Will be animated by useCurtainScroll on scroll.
+  overflow: hidden;
   will-change: clip-path;
 
-  // Subtle vignette so the headline stays readable on top.
+  // Vignette keeps the headline readable on top.
   &::after {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: 1;
     background:
-      linear-gradient(180deg, rgba(10,14,20,0.55) 0%, rgba(10,14,20,0.25) 35%, rgba(10,14,20,0.85) 100%),
-      linear-gradient(90deg, rgba(10,14,20,0.45) 0%, rgba(10,14,20,0.0) 60%);
+      linear-gradient(180deg, rgba(10,14,20,0.55) 0%, rgba(10,14,20,0.2) 35%, rgba(10,14,20,0.9) 100%),
+      linear-gradient(90deg, rgba(10,14,20,0.5) 0%, rgba(10,14,20,0.0) 60%);
     pointer-events: none;
+  }
+}
+
+// Oversized so the parallax drift never exposes an edge.
+.depth {
+  position: absolute;
+  inset: -6% 0 -10%;
+  will-change: transform;
+}
+
+.develop {
+  position: absolute;
+  inset: 0;
+  will-change: transform, filter, opacity;
+
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 
 .portraitImg {
   object-fit: cover;
   object-position: center 30%;
-  opacity: 0.42; // Direction B: portrait is the only color, but muted.
-  filter: saturate(1.1) contrast(1.05);
+  opacity: 0.46;
+  filter: saturate(1.08) contrast(1.06);
 
-  @include desktop { opacity: 0.5; }
+  @include desktop { opacity: 0.55; }
 }
 
 // --- Copy block ----------------------------------------------------------- //
@@ -53,35 +71,26 @@
   display: flex;
   flex-direction: column;
   gap: $space-md;
+  will-change: transform, opacity;
 }
 
 // --- Headline ------------------------------------------------------------- //
 .headline {
   font-family: $font-display;
-  // Neue Haas Grotesk Display at 500: cinematic weight without tipping
-  // into editorial-bold. Negative tracking and a tight line-height firm
-  // the line up at scale.
   font-weight: 500;
-  letter-spacing: -0.022em;
-  line-height: 1.06;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
   color: $color-text;
+  text-wrap: balance;
+  max-width: 16ch;
+  @include fluid-type(2.5rem, 6.4vw, 6.5rem);
 
-  // Wide enough that words don't have to break mid-character;
-  // wrapping happens between words only. Hero leads the type scale —
-  // editorial titles live one step beneath this.
-  max-width: 22ch;
-  @include fluid-type(1.75rem, 4.4vw, 3.5rem);
-
-  // Word-level wrapper from useHeroReveal — keeps characters glued together.
-  :global(.word) {
-    display: inline-block;
-    white-space: nowrap;
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 0;
+    visibility: hidden;
   }
 
-  :global(.char) {
-    display: inline-block;
-    will-change: transform, opacity, filter;
-  }
+  :global(.split-word) { will-change: transform, opacity, filter; }
 }
 
 // --- CTAs ----------------------------------------------------------------- //

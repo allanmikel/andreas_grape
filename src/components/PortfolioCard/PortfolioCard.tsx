@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { FadeImage } from '@/components/FadeImage/FadeImage';
 import type { Case } from '@/lib/content';
 import { useReveal } from '@/components/EditorialReveal/useReveal';
 import styles from './PortfolioCard.module.scss';
@@ -17,7 +17,7 @@ type Props = {
 };
 
 export function PortfolioCard({ item, priority, eager }: Props) {
-  const { name, description, image, imageAlt, href, year, status, muted, reveal } = item;
+  const { name, description, image, imageAlt, href, status, muted, reveal } = item;
   const external = /^https?:\/\//.test(href);
   const { open } = useReveal();
   const ariaLabel = `${name}. ${description} Status: ${status}.`;
@@ -25,11 +25,11 @@ export function PortfolioCard({ item, priority, eager }: Props) {
   const inner = (
     <div className={styles.frame}>
       {image ? (
-        <Image
+        <FadeImage
           src={image}
           alt={imageAlt ?? ''}
           fill
-          sizes="(min-width: 1280px) 52vw, (min-width: 768px) 70vw, 86vw"
+          sizes="(max-width: 767px) 100vw, 84vw"
           className={styles.image}
           priority={priority}
           loading={priority || eager ? 'eager' : 'lazy'}
@@ -38,12 +38,14 @@ export function PortfolioCard({ item, priority, eager }: Props) {
       <div className={styles.veil} aria-hidden="true" />
 
       <div className={styles.meta}>
-        <span className={styles.year}>{year}</span>
-        <span className={styles.status} data-status={status.toLowerCase()}>{status}</span>
+        {/* No years and no "Active" on the cards — only exits are marked. */}
+        {status === 'Exit' ? (
+          <span className={styles.status} data-status="exit">Exit</span>
+        ) : null}
       </div>
 
       <div className={styles.body}>
-        <h3 className={styles.name}>{name}</h3>
+        <h3 className={styles.name}><span className={styles.nameInner}>{name}</span></h3>
       </div>
     </div>
   );
@@ -60,7 +62,7 @@ export function PortfolioCard({ item, priority, eager }: Props) {
         className={styles.card}
         aria-label={ariaLabel}
         aria-haspopup="dialog"
-        onClick={() => open(reveal)}
+        onClick={() => open({ ...reveal, image: reveal.image ?? image })}
       >
         {inner}
       </button>

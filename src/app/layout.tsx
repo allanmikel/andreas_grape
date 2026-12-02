@@ -3,7 +3,6 @@ import { fontBody, fontMono } from '@/lib/fonts';
 import { LenisProvider } from '@/components/Lenis/LenisProvider';
 import { EditorialRevealProvider } from '@/components/EditorialReveal/EditorialReveal';
 import { Logo } from '@/components/Logo/Logo';
-import { ScrollTop } from '@/components/ScrollTop/ScrollTop';
 import { SITE_URL, PERSON_SUMMARY, KEYWORDS, buildJsonLd } from '@/lib/seo';
 import './globals.scss';
 
@@ -94,7 +93,6 @@ export default function RootLayout({
         <LenisProvider>
           <EditorialRevealProvider>
             <main id="main">{children}</main>
-            <ScrollTop />
           </EditorialRevealProvider>
         </LenisProvider>
       </body>

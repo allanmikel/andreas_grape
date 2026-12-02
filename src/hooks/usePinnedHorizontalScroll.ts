@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, RefObject } from 'react';
+import { useEffect, useSyncExternalStore, RefObject } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -11,22 +11,43 @@ if (typeof window !== 'undefined') {
 /**
  * Pin a chapter section while the page-scroll drives the inner card track.
  *
- *   Desktop / fine pointer:  scrubbed horizontal translate. The track follows
- *                            the finger continuously across the timeline.
- *   Mobile / coarse pointer: no-op. Cards flow as a static vertical sequence
- *                            via CSS — native scroll, zero JS layer between
- *                            finger and motion. Every card is rendered active
- *                            so descriptions stay readable as the user
- *                            scrolls past.
+ *   Desktop / fine pointer:  scrubbed horizontal translate. Every frame, each
+ *                            card gets two CSS variables from its distance to
+ *                            the viewport centre:
+ *                              --focus  0 (far) → 1 (centred)
+ *                              --shift  -1 (left) → 1 (right)
+ *                            CSS turns those into scale, light, saturation
+ *                            and the inner image parallax, so cards breathe
+ *                            continuously instead of snapping between states.
+ *   Mobile / coarse pointer: no pin. Cards flow as a vertical sequence on
+ *                            native scroll; an IntersectionObserver marks
+ *                            the centred one active.
  *
- * Active card detection is progress-based and only mutates the DOM when the
- * centered index changes. No-op under prefers-reduced-motion.
+ * Both paths keep [data-active] on the most-centred card (drives the name
+ * and description reveal); desktop also drives the header's progress
+ * hairline (--progress on the section).
+ * No-op under prefers-reduced-motion.
  */
+// Touch vs mouse decides the whole scroll set-up (pinned horizontal track vs
+// native vertical stack). Subscribe to it so switching device mode — dev
+// tools, a resized window, a tablet docking a mouse — rebuilds the set-up
+// instead of leaving the page in the wrong mode until a reload.
+const COARSE = '(pointer: coarse)';
+function subscribePointer(cb: () => void) {
+  const mq = window.matchMedia(COARSE);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+const getCoarse = () => window.matchMedia(COARSE).matches;
+const getCoarseServer = () => false;
+
 export function usePinnedHorizontalScroll(
   sectionRef: RefObject<HTMLElement | null>,
   trackRef: RefObject<HTMLElement | null>,
   cardSelector = '[data-card]',
 ) {
+  const coarse = useSyncExternalStore(subscribePointer, getCoarse, getCoarseServer);
+
   useEffect(() => {
     const section = sectionRef.current;
     const track = trackRef.current;
@@ -35,66 +56,78 @@ export function usePinnedHorizontalScroll(
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
 
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-
     const cards = Array.from(track.querySelectorAll<HTMLElement>(cardSelector));
     if (!cards.length) return;
 
-    if (coarse) {
-      // Mobile: vertical fullscreen sequence. CSS stacks cards as 100svh
-      // panels with no gap; native scroll moves through them. An
-      // IntersectionObserver flips data-active on the card most centered in
-      // the viewport so only that card reveals its text + slow zoom.
-      const io = new IntersectionObserver(
-        (entries) => {
-          // Pick the most-visible intersecting entry as the active card.
-          let best: IntersectionObserverEntry | null = null;
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            if (!best || entry.intersectionRatio > best.intersectionRatio) {
-              best = entry;
-            }
-          }
-          if (!best) return;
-          const target = best.target as HTMLElement;
-          for (const card of cards) {
-            card.dataset.active = card === target ? 'true' : 'false';
-          }
-        },
-        {
-          // Center band: a card becomes active once it sits inside the
-          // middle 30% of the viewport. Tighter than half so on shorter
-          // landscape panels the highlight still feels deliberately
-          // centered and only one card wins at a time.
-          rootMargin: '-35% 0px -35% 0px',
-          threshold: [0, 0.25, 0.5, 0.75, 1],
-        },
-      );
-
-      for (const card of cards) io.observe(card);
-      // First card active by default until the observer fires.
-      cards[0].dataset.active = 'true';
-
-      return () => io.disconnect();
-    }
-
-    // Desktop: scrubbed horizontal translate. The track is a row, vertical
-    // page scroll drives a GSAP X tween, the section pins for the duration.
-    track.style.willChange = 'transform';
-    gsap.set(track, { force3D: true, x: 0 });
-
-    let rafId = 0;
     let activeIndex = -1;
-
     const setActive = (next: number) => {
-      const last = cards.length - 1;
-      const clamped = Math.min(last, Math.max(0, next));
+      const clamped = Math.min(cards.length - 1, Math.max(0, next));
       if (clamped === activeIndex) return;
       activeIndex = clamped;
       for (let i = 0; i < cards.length; i++) {
         cards[i].dataset.active = i === clamped ? 'true' : 'false';
       }
     };
+
+    if (coarse) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          let best: IntersectionObserverEntry | null = null;
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
+          }
+          if (!best) return;
+          setActive(cards.indexOf(best.target as HTMLElement));
+        },
+        { rootMargin: '-35% 0px -35% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] },
+      );
+      for (const card of cards) io.observe(card);
+      setActive(0);
+      // The page just changed shape (e.g. switched from the pinned desktop
+      // layout); let every other scroll animation re-measure.
+      const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
+      return () => {
+        cancelAnimationFrame(raf);
+        io.disconnect();
+      };
+    }
+
+    // --- Desktop ------------------------------------------------------- //
+    track.style.willChange = 'transform';
+    gsap.set(track, { force3D: true, x: 0 });
+
+    // Card centres relative to the track, cached on refresh so the per-frame
+    // update does arithmetic only — no layout reads while scrolling.
+    let centres: number[] = [];
+    let half = window.innerWidth / 2;
+    const measure = () => {
+      half = window.innerWidth / 2;
+      centres = cards.map((c) => c.offsetLeft + c.offsetWidth / 2);
+    };
+
+    const paint = () => {
+      const x = gsap.getProperty(track, 'x') as number;
+      const reach = half * 1.15;
+      let best = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < cards.length; i++) {
+        const offset = centres[i] + x - half;
+        const dist = Math.abs(offset);
+        const t = Math.min(1, dist / reach);
+        // Ease the falloff so the centred card holds full focus a moment.
+        const focus = 1 - t * t * (3 - 2 * t);
+        cards[i].style.setProperty('--focus', focus.toFixed(4));
+        cards[i].style.setProperty('--shift', Math.max(-1, Math.min(1, offset / reach)).toFixed(4));
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      }
+      setActive(best);
+    };
+
+    let rafId = 0;
 
     const ctx = gsap.context(() => {
       const horizontal = () => Math.max(0, track.scrollWidth - window.innerWidth);
@@ -103,31 +136,41 @@ export function usePinnedHorizontalScroll(
         x: () => -horizontal(),
         ease: 'none',
         force3D: true,
+        onUpdate: paint,
         scrollTrigger: {
           trigger: section,
           start: 'top top',
           end: () => `+=${horizontal()}`,
           pin: true,
-          scrub: 0.6,
+          // Lenis already smooths the wheel; a short scrub just rounds off
+          // the last pixels without adding perceptible lag.
+          scrub: 0.35,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           fastScrollEnd: true,
-          onUpdate: (self) => setActive(Math.round(self.progress * (cards.length - 1))),
-          onRefresh: (self) => setActive(Math.round(self.progress * (cards.length - 1))),
+          onUpdate: (self) => section.style.setProperty('--progress', self.progress.toFixed(4)),
+          onRefresh: (self) => {
+            measure();
+            section.style.setProperty('--progress', self.progress.toFixed(4));
+            paint();
+          },
         },
       });
 
-      setActive(0);
+      measure();
+      paint();
 
-      rafId = requestAnimationFrame(() => {
-        ScrollTrigger.refresh();
-      });
+      rafId = requestAnimationFrame(() => ScrollTrigger.refresh());
     }, section);
 
     return () => {
       cancelAnimationFrame(rafId);
       ctx.revert();
       track.style.willChange = '';
+      for (const c of cards) {
+        c.style.removeProperty('--focus');
+        c.style.removeProperty('--shift');
+      }
     };
-  }, [sectionRef, trackRef, cardSelector]);
+  }, [sectionRef, trackRef, cardSelector, coarse]);
 }

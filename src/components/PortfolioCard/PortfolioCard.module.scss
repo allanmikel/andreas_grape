@@ -103,27 +103,52 @@
   height: 100%;
   overflow: hidden;
   background: $color-surface;
+  // Image, veil and edge ring all paint into the card's single layer (the
+  // image transform below is deliberately 2D, so it is never promoted to a
+  // layer of its own). One layer means one anti-aliased edge: no light seam
+  // flickering around the card while the track scales it.
+  isolation: isolate;
+
+  // Seal the outermost pixel in the page colour. Anything that still bleeds
+  // at a fractional edge lands under this, not on the page.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    box-shadow: inset 0 0 0 1px $color-bg;
+    pointer-events: none;
+  }
 }
 
 .image {
   object-fit: cover;
-  transition: transform 700ms $ease-soft;
-  .card[data-active='true'] & { transform: scale(1.03); }
+  // Shares the develop-in curve with .fade-image (globals).
+  transition:
+    transform 700ms $ease-out,
+    opacity $dur-slow $ease-out,
+    filter $dur-slow $ease-out;
+  .card[data-active='true'] & { transform: none; }
 
   // Touch: only the highlighted (centered) card runs a slow, subtle zoom.
   // Landscape panels are shorter than fullscreen, so the scale stays
   // gentle to avoid drawing attention away from the text overlay.
   @include touch {
-    transform: scale(1);
-    transition: transform 4500ms $ease-soft;
-    .card[data-active='true'] & { transform: scale(1.04); }
+    transform: none;
+    transition:
+      transform 4500ms $ease-out,
+      opacity $dur-slow $ease-out,
+      filter $dur-slow $ease-out;
+    .card[data-active='true'] & { transform: none; }
   }
 }
 
 // Cinematic veil — keeps text legible, deepens on inactive cards.
 .veil {
   position: absolute;
-  inset: 0;
+  // Bleeds past the frame (clipped by it) so its edge never sits on the
+  // image's edge.
+  inset: -2px;
   background:
     linear-gradient(
       to top,
@@ -151,7 +176,8 @@
   left: $space-md;
   right: $space-md;
   display: flex;
-  justify-content: space-between;
+  // Only the Exit tag is shown, in the top-right corner.
+  justify-content: flex-end;
   @include eyebrow;
   color: rgba(232, 234, 237, 0.78);
 
@@ -171,14 +197,11 @@
   flex-direction: column;
   gap: 0.5rem;
 
-  // Mobile landscape panels: lift the body to the vertical center of the
-  // image, kept flush to the left edge with the standard gutter.
+  // Name sits in the bottom-left corner on every device.
   @include touch {
-    top: 50%;
-    bottom: auto;
     left: $space-sm;
     right: $space-sm;
-    transform: translateY(-50%);
+    bottom: $space-sm;
     gap: 0.35rem;
   }
 }
@@ -190,6 +213,10 @@
 }
 
 .name {
+  // Mask for the rise-in; padding keeps descenders inside the clip.
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
   font-family: $font-display;
   // Uppercase Neue Haas Grotesk reads as institutional plate, not headline
   // — so the size steps down and the weight steps up to keep optical
@@ -199,6 +226,18 @@
   letter-spacing: 0.02em;
   line-height: 1.1;
   @include fluid-type(1.375rem, 3vw, 2.25rem);
+}
+
+// The name rises out of its mask when the card takes centre stage.
+.nameInner {
+  display: block;
+  transform: translateY(115%);
+  transition: transform $dur-slow $ease-out 60ms;
+
+  .card[data-active='true'] &,
+  .card:focus-visible & { transform: none; }
+
+  @include touch { transform: none; transition: none; }
 }
 
 .description {
@@ -266,9 +305,75 @@
   }
 }
 
+// --- Desktop: continuous focus ------------------------------------------ //
+// usePinnedHorizontalScroll writes --focus (0 far → 1 centred) and --shift
+// (-1 left → 1 right) every frame. Everything below is derived from those
+// two numbers, using only compositor-friendly properties (transform and
+// opacity), so the track stays smooth at any scroll speed.
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .card,
+  .card[data-active='true'],
+  .card:hover {
+    --focus: 1;
+    --shift: 0;
+    opacity: calc(0.4 + 0.6 * var(--focus));
+    transform: scale(calc(0.9 + 0.1 * var(--focus)));
+    filter: none;
+    transition: none;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+  }
+
+  .image,
+  .card[data-active='true'] .image {
+    // Whole image, no zoom: the frame already has the image's shape.
+    transform: none;
+    transition:
+      opacity $dur-slow $ease-out,
+      filter $dur-slow $ease-out;
+  }
+
+  // Off-centre cards sink into shadow instead of desaturating — opacity is
+  // cheap to animate per frame, filters are not.
+  .veil,
+  .card:not([data-active='true']) .veil { opacity: 1; }
+
+  .veil::after,
+  .card[data-active='true'] .veil::after {
+    background: rgba(10, 14, 20, 0.5);
+    opacity: calc(1 - var(--focus));
+    transition: none;
+  }
+
+}
+
 @include reduced-motion {
+  .nameInner { transform: none; transition: none; }
   .card { opacity: 1; transform: none; filter: none; transition: none; }
   .image { transform: none; transition: none; }
   .body { opacity: 1; transform: none; transition: none; }
   .description { opacity: 1; transform: none; transition: none; }
+}
+
+// --- One frame size ------------------------------------------------------ //
+// Every frame has the same shape: the Nordisia image's 1440 × 905. Photos
+// fill it edge to edge (cover), with no extra zoom on top.
+.card {
+  aspect-ratio: 1440 / 905;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  height: min(68vh, calc(84vw * 905 / 1440));
+
+  @include touch {
+    width: 100vw;
+    height: auto;
+  }
+}
+
+@include reduced-motion {
+  .card {
+    width: 100%;
+    height: auto;
+  }
 }

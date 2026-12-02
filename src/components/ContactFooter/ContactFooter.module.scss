@@ -3,76 +3,145 @@
 
 .footer {
   position: relative;
-  border-top: 1px solid $color-divider;
-  padding-block: $space-xl;
+  min-height: 100svh;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
   background: $color-bg;
+}
 
-  // Mobile: paint the second portrait directly on the footer surface so
-  // it's always visible inside the contact block, with a top-heavy
-  // gradient for text legibility. The same photo also lives on <html>
-  // for the bottom overscroll bounce, so the reveal feels continuous.
-  @media (max-width: #{$bp-tablet - 1px}) {
+// --- Portrait curtain (rolls in from the bottom) ------------------------- //
+.portrait {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  will-change: clip-path;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    // Soft fade in from the section above, light over the face, deepening
+    // toward the bottom where the address row sits. The side wash keeps the
+    // contact details readable without darkening the portrait.
     background:
       linear-gradient(
-        to bottom,
-        rgba(10, 14, 20, 0.95) 0%,
-        rgba(10, 14, 20, 0.7) 35%,
-        rgba(10, 14, 20, 0.2) 100%
+        180deg,
+        $color-bg 0%,
+        rgba(10,14,20,0.5) 12%,
+        rgba(10,14,20,0.25) 38%,
+        rgba(10,14,20,0.7) 75%,
+        rgba(10,14,20,0.92) 100%
       ),
-      url('/images/andreas_grape_bottom.png') center / cover no-repeat,
-      $color-bg;
-    padding-bottom: $space-2xl;
+      linear-gradient(90deg, rgba(10,14,20,0.6) 0%, rgba(10,14,20,0) 65%);
+    pointer-events: none;
   }
 }
 
+// Extra room below (not above), so the parallax never pushes the top of
+// the photo — his head — out of frame.
+.depth {
+  position: absolute;
+  inset: 0 0 -10%;
+  will-change: transform;
+}
+
+.portraitImg {
+  object-fit: cover;
+  // Square photo in a wide frame: anchor to the top so the crop only ever
+  // takes from the bottom (arms), never the head.
+  object-position: center top;
+  opacity: 0.55;
+  filter: saturate(1.05) contrast(1.05);
+}
+
+// --- Content -------------------------------------------------------------- //
 .inner {
   @include container;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: $space-md;
-  align-items: end;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block: $space-xl $space-md;
 
-  @include desktop {
-    grid-template-columns: auto 1fr auto;
-  }
+  @include desktop { padding-top: $space-2xl; }
 }
 
 .eyebrow { @include eyebrow; }
 
-.links {
-  list-style: none;
+.actions {
   display: flex;
   flex-direction: column;
-  gap: $space-xs;
+  gap: $space-sm;
 
   @include desktop {
-    align-items: end;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
   }
 }
 
-.link {
+.emailRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: $space-sm;
+}
+
+// Underline draws in from the left on hover, retracts to the right on leave.
+.email {
   font-family: $font-display;
-  color: $color-text;
   font-weight: 500;
   letter-spacing: -0.02em;
-  @include fluid-type(1.25rem, 2.4vw, 1.875rem);
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-  display: inline-block;
-  transition:
-    border-color 300ms $ease-out,
-    color 300ms $ease-out,
-    transform 160ms $ease-out;
+  color: $color-text;
+  @include fluid-type(1.15rem, 1.8vw, 1.6rem);
+  background: linear-gradient(currentColor, currentColor) no-repeat right bottom / 0% 1px;
+  padding-bottom: 0.15em;
+  transition: background-size $dur-base $ease-out;
 
   &:hover,
   &:focus-visible {
-    border-bottom-color: $color-text;
+    background-position: left bottom;
+    background-size: 100% 1px;
   }
-
-  &:active { transform: scale(0.97); }
 }
 
-.meta {
+// LinkedIn as a bare mark. 44px hit area around a 26px glyph.
+.linkedin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -9px;
+  align-self: flex-start;
+  color: $color-text;
+  opacity: 0.75;
+  transition:
+    opacity $dur-fast $ease-out,
+    transform $dur-base $ease-out;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+
+  &:active { transform: scale(0.94); }
+
+  @include desktop { align-self: center; }
+}
+
+.linkedinIcon { display: block; }
+
+.base {
   @include eyebrow;
-  @include desktop { text-align: right; }
+  display: flex;
+  justify-content: center;
+  text-align: center;
+  margin-top: $space-lg;
+  padding-top: $space-sm;
+  border-top: 1px solid $color-divider;
 }

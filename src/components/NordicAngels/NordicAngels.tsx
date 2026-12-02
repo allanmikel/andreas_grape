@@ -1,6 +1,7 @@
 'use client';
 
 import { content } from '@/lib/content';
+import { Reveal } from '@/components/Reveal/Reveal';
 import { RevealTrigger } from '@/components/EditorialReveal/RevealTrigger';
 import editorial from '../Editorial/Editorial.module.scss';
 import styles from './NordicAngels.module.scss';
@@ -11,40 +12,38 @@ export function NordicAngels() {
 
   return (
     <section className={editorial.section} aria-labelledby="nordic-angels-title">
-      <div className={editorial.inner}>
+      <Reveal className={editorial.inner}>
         <div>
-          <span className={editorial.eyebrow}>{eyebrow}</span>
-          <h2 id="nordic-angels-title" className={editorial.title}>{title}</h2>
+          <span className={editorial.eyebrow} data-reveal="fade">{eyebrow}</span>
+          <h2 id="nordic-angels-title" className={editorial.title} data-reveal="split">{title}</h2>
         </div>
 
         <div className={editorial.body}>
-          <p className={editorial.lead}>{body}</p>
+          <p className={editorial.lead} data-reveal="fade">{body}</p>
 
           <ul className={editorial.list}>
-            {layers.map((layer, i) => (
-              <li key={layer.slug} className={editorial.row}>
-                <span className={editorial.rowKey}>{String(i + 1).padStart(2, '0')}</span>
+            {layers.map((layer) => (
+              <li key={layer.slug} className={editorial.row} data-reveal-row>
                 <RevealTrigger item={layer} className={styles.rowTrigger}>
                   <span className={styles.rowName}>{layer.title}</span>
                   {layer.category ? (
-                    <span className={styles.rowCategory}> · {layer.category}</span>
+                    <span className={styles.rowCategory}>{layer.category}</span>
                   ) : null}
-                  <span className={styles.rowArrow} aria-hidden="true">→</span>
                 </RevealTrigger>
               </li>
             ))}
           </ul>
 
           <a
+            data-reveal="fade"
             className={editorial.link}
             href={link.href}
             {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
           >
             <span>{link.label}</span>
-            <span aria-hidden="true">→</span>
           </a>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

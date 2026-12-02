@@ -11,6 +11,10 @@
   @include section-padding;
 }
 
+// No rule above: the last section before the footer opens straight onto
+// the page, so the close of the site reads as one continuous space.
+.sectionOpen { border-top: 0; }
+
 .inner {
   @include container;
   display: grid;
@@ -65,21 +69,51 @@
 }
 
 .row {
+  --line: 1;
+  position: relative;
   display: grid;
-  grid-template-columns: 4ch 1fr;
-  gap: $space-md;
+  grid-template-columns: 1fr;
   padding-block: $space-sm;
-  border-bottom: 1px solid $color-divider;
   align-items: baseline;
 
   @include desktop { padding-block: $space-md; }
 
-  &:last-child { border-bottom: 0; }
-}
+  // Hairline as a pseudo-element so it can draw in left→right (--line is
+  // driven 0→1 by <Reveal>).
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    // Solid under the text, dissolving into the page toward the edge.
+    background: linear-gradient(
+      90deg,
+      $color-divider 0%,
+      $color-divider 45%,
+      transparent 100%
+    );
+    transform: scaleX(var(--line));
+    transform-origin: left center;
+  }
 
-.rowKey {
-  @include eyebrow;
-  color: $color-text-muted;
+  &:last-child::after { display: none; }
+
+  > * {
+    transition:
+      transform $dur-base $ease-out,
+      color $dur-fast $ease-out;
+  }
+
+  // Ledger shift: the row leans in and brightens under the pointer.
+  @media (hover: hover) and (pointer: fine) {
+    .rowText { color: oklch(0.82 0.006 250); }
+
+    &:hover {
+      .rowText { color: $color-text; transform: translateX(10px); }
+    }
+  }
 }
 
 .rowText {

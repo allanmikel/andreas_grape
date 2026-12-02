@@ -16,6 +16,8 @@ export type InfoCardItem = {
   year?: string;
   href?: string;
   visualLabel?: string;
+  /** Shown in the dark area beside the reveal panel. Cards pass their own. */
+  image?: string;
 };
 
 export type Case = {
@@ -66,6 +68,7 @@ export const content = {
     layers: [
       {
         slug: 'na-network',
+        image: '/images/andreas_grape_portfolio/nordic_angels.jpg',
         title: 'Nordic Angels',
         category: 'The network',
         description: 'The high-trust angel network. Founded with Ash Pournouri during the pandemic to unite business angels and empower the Nordic startup ecosystem. Now a full-service powerhouse spanning platform, media, events, insight reports, community, deal flow, and capital infrastructure.',
@@ -73,6 +76,7 @@ export const content = {
       },
       {
         slug: 'na-angel-house',
+        image: '/images/andreas_grape_portfolio/angel_house.jpg',
         title: 'Angel House',
         category: 'The home',
         description: 'Private members club for angels and creatives. The operational base where Nordic angels, founders, and operators gather in person.',
@@ -80,6 +84,7 @@ export const content = {
       },
       {
         slug: 'na-mingla',
+        image: '/images/andreas_grape_portfolio/mingla.png',
         title: 'Mingla',
         category: 'The room',
         description: 'Software for the events where capital and talent are supposed to meet, and usually don’t. Gamified networking that moves guests from passive to active.',
@@ -87,6 +92,7 @@ export const content = {
       },
       {
         slug: 'na-nordisia',
+        image: '/images/andreas_grape_portfolio/nordisia.jpg',
         title: 'Nordisia',
         category: 'Capital meets real estate',
         description: 'A platform matching Nordic private capital with high-performing real estate development at institutional standards.',
@@ -94,6 +100,7 @@ export const content = {
       },
       {
         slug: 'na-secondry',
+        image: '/images/andreas_grape_portfolio/secondry.png',
         title: 'Secondry',
         category: 'Private market secondaries',
         description: 'The gateway to Nordic private market secondaries. The layer that has been missing for two decades.',
@@ -101,6 +108,7 @@ export const content = {
       },
       {
         slug: 'na-snoboll',
+        image: '/images/andreas_grape_portfolio/snoboll.jpg',
         title: 'Snöboll',
         category: 'Angel co-investing',
         description: 'The rails Nordic angels use to invest as a group. Terms, allocation, follow-on, syndicates and SPVs in one place.',
@@ -108,6 +116,7 @@ export const content = {
       },
       {
         slug: 'na-advisory',
+        image: '/images/andreas_grape_portfolio/angel_advisory.jpg',
         title: 'Angel Advisory',
         category: 'Corporate finance',
         description: 'Bridging the angel world with corporate finance. Advisory for the moment angel-backed companies graduate to institutional rounds, M&A, and beyond. Operates as Nordic Angel Office and Nordic Corporate Finance.',
@@ -158,7 +167,7 @@ export const content = {
         built: 'Connecting capital with high-performing real estate development.',
         description: 'A platform for matching Nordic private capital with real estate opportunities at institutional standards.',
         year: '2024 →', status: 'Active',
-        image: '/images/andreas_grape_portfolio/nordisia.png',
+        image: '/images/andreas_grape_portfolio/nordisia.jpg',
         href: 'https://nordisia.se/',
         reveal: { slug: 'nordisia', title: 'Nordisia', category: 'Companies founded',
           theme: 'Capital · Real estate', role: 'Co-founder', status: 'Active', year: '2024 →',

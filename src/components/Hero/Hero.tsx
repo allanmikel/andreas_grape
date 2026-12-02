@@ -3,32 +3,43 @@
 import { useRef } from 'react';
 import Image from 'next/image';
 import { content } from '@/lib/content';
-import { useHeroReveal } from '@/hooks/useHeroReveal';
-import { useCurtainScroll } from '@/hooks/useCurtainScroll';
+import { useHeroMotion } from '@/hooks/useHeroMotion';
 import styles from './Hero.module.scss';
 
 export function Hero() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const portraitRef = useRef<HTMLDivElement>(null);
-  const headlineRef = useHeroReveal<HTMLHeadingElement>();
+  const section = useRef<HTMLElement>(null);
+  const curtain = useRef<HTMLDivElement>(null);
+  const depth = useRef<HTMLDivElement>(null);
+  const develop = useRef<HTMLDivElement>(null);
+  const copy = useRef<HTMLDivElement>(null);
+  const headline = useRef<HTMLHeadingElement>(null);
 
-  useCurtainScroll(sectionRef, portraitRef);
+  useHeroMotion({ section, curtain, depth, develop, copy, headline });
 
   return (
-    <section ref={sectionRef} className={styles.hero} aria-labelledby="hero-headline">
-      <div ref={portraitRef} className={styles.portrait} aria-hidden="true">
-        <Image
-          src="/images/andreas_grape.png"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className={styles.portraitImg}
-        />
+    <section ref={section} className={styles.hero} aria-labelledby="hero-headline">
+      {/* Without JS nothing animates, so nothing may start hidden. */}
+      <noscript>
+        <style>{'[data-motion-hidden]{opacity:1!important;visibility:visible!important}'}</style>
+      </noscript>
+
+      <div ref={curtain} className={styles.portrait} aria-hidden="true">
+        <div ref={depth} className={styles.depth}>
+          <div ref={develop} className={styles.develop} data-motion-hidden>
+            <Image
+              src="/images/andreas_grape.png"
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className={styles.portraitImg}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className={styles.copy}>
-        <h1 id="hero-headline" ref={headlineRef} className={styles.headline}>
+      <div ref={copy} className={styles.copy}>
+        <h1 id="hero-headline" ref={headline} className={styles.headline} data-motion-hidden>
           {content.hero.sentence}
         </h1>
 

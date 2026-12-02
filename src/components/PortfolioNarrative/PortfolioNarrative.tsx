@@ -2,58 +2,36 @@ import { content, type Case, type CaseKind } from '@/lib/content';
 import { PortfolioChapter } from '@/components/PortfolioChapter/PortfolioChapter';
 import { NordicAngels } from '@/components/NordicAngels/NordicAngels';
 
-type ChapterDef = {
-  kind: CaseKind;
-  label: string;
-  tone?: 'primary' | 'quiet';
-};
-
-const CHAPTERS: ChapterDef[] = [
-  { kind: 'company',    label: 'Companies Founded' },
-  { kind: 'portfolio',  label: 'Current Portfolio' },
-  { kind: 'initiative', label: 'Initiatives within Nordic Angels' },
-  { kind: 'bet',        label: 'Early Bets & Advisory', tone: 'quiet' },
-  { kind: 'exit',       label: 'Selected Exits',         tone: 'quiet' },
-];
-
 export function PortfolioNarrative() {
   const cases = content.portfolio.cases as readonly Case[];
-  const by = (kind: CaseKind) => cases.filter((c) => c.kind === kind);
+  // Exited companies always close their chapter: live work first, exits last.
+  const isExit = (c: Case) => c.status === 'Exit';
+  const by = (...kinds: CaseKind[]) => {
+    const list = cases.filter((c) => kinds.includes(c.kind));
+    return [...list.filter((c) => !isExit(c)), ...list.filter(isExit)];
+  };
 
   return (
     <>
-      <PortfolioChapter
-        index={1}
-        label={CHAPTERS[0].label}
-        items={by(CHAPTERS[0].kind)}
-      />
+      <PortfolioChapter index={1} label="Companies Founded" items={by('company')} />
 
-      <PortfolioChapter
-        index={2}
-        label={CHAPTERS[1].label}
-        items={by(CHAPTERS[1].kind)}
-      />
+      <PortfolioChapter index={2} label="Current Portfolio" items={by('portfolio')} />
 
       <NordicAngels />
 
       <PortfolioChapter
         index={3}
-        label={CHAPTERS[2].label}
-        items={by(CHAPTERS[2].kind)}
+        label="Initiatives within Nordic Angels"
+        items={by('initiative')}
       />
 
+      {/* Early bets and exits share one quiet closing chapter — one pinned
+          run instead of two short ones back to back. */}
       <PortfolioChapter
         index={4}
-        label={CHAPTERS[3].label}
-        tone={CHAPTERS[3].tone}
-        items={by(CHAPTERS[3].kind)}
-      />
-
-      <PortfolioChapter
-        index={5}
-        label={CHAPTERS[4].label}
-        tone={CHAPTERS[4].tone}
-        items={by(CHAPTERS[4].kind)}
+        label="Early Bets, Advisory & Exits"
+        tone="quiet"
+        items={by('bet', 'exit')}
       />
     </>
   );

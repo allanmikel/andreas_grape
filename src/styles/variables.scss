@@ -25,21 +25,17 @@ $color-accent: oklch(0.84 0.07 88);
 $color-ring: oklch(0.97 0.004 250);
 
 // --- Typography ----------------------------------------------------------- //
-// Two families, three roles. Neue Haas Grotesk handles display + body
-// (different weights carry the hierarchy); IBM Plex Mono handles meta.
-// Each variable resolves to the brand face first (loaded via @font-face
-// once licensed), then the next/font fallback (Inter for the sans roles),
-// then the OS fallback.
+// Two families, three roles.
 //
-//   $font-display  Neue Haas Grotesk Display  hero, section titles, card names
-//   $font-body     Neue Haas Grotesk Text     descriptions, narrative copy
-//   $font-mono     IBM Plex Mono              eyebrows, meta, status, year
+//   $font-display  Familjen Grotesk  hero, section titles, card names
+//   $font-body     Familjen Grotesk  descriptions, narrative copy
+//   $font-mono     IBM Plex Mono     eyebrows, meta, status, year
 //
-// To swap in the real brand faces: drop the .woff2 files into /public/fonts,
-// add @font-face blocks, and the families already prepended below take
-// precedence with no component edits required.
-$font-display: 'Neue Haas Grotesk Display', 'Helvetica Neue', var(--font-body), 'Inter', sans-serif;
-$font-body:    'Neue Haas Grotesk Text', 'Helvetica Neue', var(--font-body), 'Inter', sans-serif;
+// Familjen Grotesk was drawn by Familjen STHLM — a Stockholm studio face for
+// a Stockholm operator. It keeps the grotesk discipline of the original
+// Neue Haas direction but carries more character at display sizes.
+$font-display: var(--font-body), 'Helvetica Neue', sans-serif;
+$font-body:    var(--font-body), 'Helvetica Neue', sans-serif;
 $font-mono:    var(--font-mono), 'IBM Plex Mono', 'SFMono-Regular', ui-monospace, monospace;
 
 // --- Type scale tokens --------------------------------------------------- //
@@ -72,9 +68,22 @@ $bp-tablet:  768px;
 $bp-desktop: 1280px;
 
 // --- Motion --------------------------------------------------------------- //
-$ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-$ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-$ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+// One motion language for the whole site: three durations, two curves.
+// The GSAP equivalents live in src/lib/motion.ts — keep the two in step.
+//
+//   $dur-fast   UI feedback (hover, press, focus)
+//   $dur-base   state changes (active card, panel content)
+//   $dur-slow   entrances and reveals
+$dur-fast: 240ms;
+$dur-base: 520ms;
+$dur-slow: 1100ms;
+
+// expo.out — the signature curve. Fast start, long soft landing.
+$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+// For movements that both leave and arrive (curtains, panels).
+$ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+// Kept as an alias so older call sites read the same curve.
+$ease-soft: $ease-out;
 
 // --- Section rhythm ------------------------------------------------------- //
 // Editorial sections (Background / NordicAngels / RoadAhead) inherit these

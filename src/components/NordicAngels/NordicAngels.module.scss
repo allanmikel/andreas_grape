@@ -21,17 +21,28 @@
   @include desktop {
     flex-direction: row;
     align-items: baseline;
-    gap: 0.6rem;
+    gap: 1rem;
     font-size: 1.1875rem;
   }
   cursor: pointer;
-  transition: color 200ms $ease-out, gap 200ms $ease-out;
+  // Same ledger shift as the other lists: the row leans right and
+  // brightens. Layout never changes, so nothing below it moves.
+  transition:
+    transform $dur-base $ease-out,
+    color $dur-fast $ease-out;
 
-  &:hover,
+  @media (hover: hover) and (pointer: fine) {
+    .rowName { color: oklch(0.82 0.006 250); transition: color $dur-fast $ease-out; }
+
+    &:hover {
+      transform: translateX(10px);
+      .rowName { color: $color-text; }
+    }
+  }
+
   &:focus-visible {
     outline: none;
-    gap: 0.9rem;
-    .rowArrow { opacity: 1; transform: translateX(2px); }
+    transform: translateX(10px);
   }
 
   &:focus-visible .rowName {
@@ -48,12 +59,4 @@
   font-size: 0.875rem;
 
   @include desktop { font-size: 0.9375rem; }
-}
-
-.rowArrow {
-  margin-left: auto;
-  color: $color-text-muted;
-  opacity: 0;
-  transform: translateX(0);
-  transition: opacity 200ms $ease-out, transform 200ms $ease-out;
 }

@@ -70,20 +70,8 @@ export function usePinnedHorizontalScroll(
     };
 
     if (coarse) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          let best: IntersectionObserverEntry | null = null;
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
-          }
-          if (!best) return;
-          setActive(cards.indexOf(best.target as HTMLElement));
-        },
-        { rootMargin: '-35% 0px -35% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] },
-      );
-      for (const card of cards) io.observe(card);
-      setActive(0);
+      // Phones: native vertical scroll and no centring highlight (it read as
+      // the images flickering), so there is no active-card tracking here.
 
       // Mark the sticky chapter header while it is stuck to the top. On iPhone
       // Safari the page is drawn behind the status bar, above the point where
@@ -116,7 +104,6 @@ export function usePinnedHorizontalScroll(
         cancelAnimationFrame(stuckRaf);
         window.removeEventListener('scroll', onScroll);
         if (header) delete header.dataset.stuck;
-        io.disconnect();
       };
     }
 

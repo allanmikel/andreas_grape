@@ -73,6 +73,13 @@ export const metadata: Metadata = {
 // Next 14+ moved themeColor / viewport scaling out of `metadata` into a
 // dedicated `viewport` export. Using the supported API for Next 16.
 export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  // Draw the page all the way to the top of the screen on notched phones
+  // (behind the status bar). Elements that must stay clear of the notch or
+  // home bar use env(safe-area-inset-*); the sticky chapter header uses it
+  // to fill the status-bar area while it is stuck.
+  viewportFit: 'cover',
   themeColor: '#0A0E14',
 };
 

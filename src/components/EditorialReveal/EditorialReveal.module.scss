@@ -149,7 +149,8 @@
   display: flex;
   flex-direction: column;
   gap: $space-md;
-  padding: $space-sm $space-md $space-lg;
+  // Bottom padding clears the iPhone home bar on the mobile sheet.
+  padding: $space-sm $space-md calc(#{$space-lg} + env(safe-area-inset-bottom, 0px));
 }
 
 .title {

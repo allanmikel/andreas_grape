@@ -73,19 +73,20 @@ export function usePinnedHorizontalScroll(
       // Phones: native vertical scroll and no centring highlight (it read as
       // the images flickering), so there is no active-card tracking here.
 
-      // Mark the sticky chapter header while it is stuck to the top. On iPhone
-      // Safari the page is drawn behind the status bar, above the point where
-      // the header sticks; while stuck the header extends its frosted strip
-      // up into that area (CSS: .header[data-stuck]::before) so no content
-      // shows through a gap above it.
+      // Mark the sticky chapter header while it is stuck. It sticks just
+      // below the phone's status bar; while stuck its frosted surface grows
+      // up over the status-bar area (CSS: .header[data-stuck]::before), so
+      // no content shows through a gap above it.
       const header = section.querySelector<HTMLElement>('header');
       let stuckRaf = 0;
       const checkStuck = () => {
         stuckRaf = 0;
         if (!header) return;
         const r = header.getBoundingClientRect();
+        // The sticky offset is the status-bar height on notched phones.
+        const stickTop = parseFloat(getComputedStyle(header).top) || 0;
         const sectionBottom = section.getBoundingClientRect().bottom;
-        const stuck = r.top <= 0.5 && sectionBottom > r.height;
+        const stuck = r.top <= stickTop + 0.5 && sectionBottom > stickTop + r.height;
         if ((header.dataset.stuck === 'true') !== stuck) {
           header.dataset.stuck = stuck ? 'true' : 'false';
         }

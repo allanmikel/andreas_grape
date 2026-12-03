@@ -84,11 +84,38 @@ export function usePinnedHorizontalScroll(
       );
       for (const card of cards) io.observe(card);
       setActive(0);
+
+      // Mark the sticky chapter header while it is stuck to the top. On iPhone
+      // Safari the page is drawn behind the status bar, above the point where
+      // the header sticks; while stuck the header extends its frosted strip
+      // up into that area (CSS: .header[data-stuck]::before) so no content
+      // shows through a gap above it.
+      const header = section.querySelector<HTMLElement>('header');
+      let stuckRaf = 0;
+      const checkStuck = () => {
+        stuckRaf = 0;
+        if (!header) return;
+        const r = header.getBoundingClientRect();
+        const sectionBottom = section.getBoundingClientRect().bottom;
+        const stuck = r.top <= 0.5 && sectionBottom > r.height;
+        if ((header.dataset.stuck === 'true') !== stuck) {
+          header.dataset.stuck = stuck ? 'true' : 'false';
+        }
+      };
+      const onScroll = () => {
+        if (!stuckRaf) stuckRaf = requestAnimationFrame(checkStuck);
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      checkStuck();
+
       // The page just changed shape (e.g. switched from the pinned desktop
       // layout); let every other scroll animation re-measure.
       const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
       return () => {
         cancelAnimationFrame(raf);
+        cancelAnimationFrame(stuckRaf);
+        window.removeEventListener('scroll', onScroll);
+        if (header) delete header.dataset.stuck;
         io.disconnect();
       };
     }

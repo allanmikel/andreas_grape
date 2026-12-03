@@ -145,7 +145,10 @@
       position: absolute;
       inset: 0;
       z-index: -1;
-      background: rgba(10, 14, 20, 0.55);
+      // Dense enough to sit next to the solid status-bar fill (globals:
+      // body::before) without a visible change in tone; still lets the
+      // cards show faintly through.
+      background: rgba(10, 14, 20, 0.78);
       -webkit-backdrop-filter: blur(14px) saturate(1.2);
       backdrop-filter: blur(14px) saturate(1.2);
       pointer-events: none;
